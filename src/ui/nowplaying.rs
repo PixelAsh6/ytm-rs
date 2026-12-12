@@ -495,9 +495,9 @@ fn header_extras(app: &mut App, ui: &mut Ui, full_w: f32, t: f32, alpha: f32, co
     if rel.clicked() {
         app.np_tab = if app.np_tab == NpTab::Related { NpTab::Art } else { NpTab::Related };
     }
-    let up = chip(ui, crate::tr!("ui-up-next"), app.np_tab == NpTab::UpNext);
+    let up = chip(ui, crate::tr!("ui-up-next"), app.queue_shown());
     if up.clicked() {
-        app.np_tab = if app.np_tab == NpTab::UpNext { NpTab::Art } else { NpTab::UpNext };
+        app.toggle_queue();
     }
     // A song without lyrics: the chip is off and does nothing, but the choice stays
     // Lyrics so the next song that has them shows them.
@@ -659,8 +659,27 @@ fn np_content(app: &mut App, ui: &mut Ui, content: Rect, track: &crate::model::T
     let beside_cover = wide && layout == Layout::LyricsOnly && look.background.fullbleed(app.fullscreen);
     let centered = portrait || (lyrics_only && !beside_cover);
     let stacked_portrait = portrait && !lyrics_only;
-    // Artwork alone: centered.
-    let col_art = Rect::from_center_size(content.center(), vec2(content.width().min(content.height() * 0.9), content.height()));
+    // Up next's own column (the setting on, Q): on the edge away from the cover, taking
+    // its room from the panel and the art, and folding away when there isn't any.
+    let queue_w = 340.0;
+    let queue_on = app.np_queue && app.np_queue_beside && !portrait && content.width() >= queue_w + 520.0;
+    let qt = ui.ctx().animate_bool_with_time(egui::Id::unique("np-queue-beside"), queue_on, 0.35 * theme::speed());
+    if qt > 0.0 && qt < 1.0 {
+        ui.ctx().request_repaint();
+    }
+    let queue_outer = queue_w * qt;
+    let queue_side_right = cover_side != Side::Right;
+    let content_q = if queue_outer > 0.0 {
+        if queue_side_right {
+            Rect::from_min_max(content.min, pos2(content.right() - queue_outer, content.bottom()))
+        } else {
+            Rect::from_min_max(pos2(content.left() + queue_outer, content.top()), content.max)
+        }
+    } else {
+        content
+    };
+    // Artwork alone: centered (in the room the column leaves, so it keeps clear of it).
+    let col_art = Rect::from_center_size(content_q.center(), vec2(content_q.width().min(content_q.height() * 0.9), content_q.height()));
     let np = &look.now_playing;
     // On its own with the theme's corner card, it keeps below (or above) the card.
     let col_alone = match np.shows_info_card(app.fullscreen).then(|| info_card_room(np, content)).filter(|c| c.right() > col_art.left()) {
@@ -746,6 +765,27 @@ fn np_content(app: &mut App, ui: &mut Ui, content: Rect, track: &crate::model::T
             Rect::from_min_max(pos2(col_panel.right() + 28.0, content.top()), content.max)
         }
     };
+    // Up next's column at the panel area's outer edge; the panel gives it the room, with a
+    // small gap between them.
+    let queue_rect = if queue_outer > 0.0 {
+        if queue_side_right {
+            Rect::from_min_max(pos2(right.right() - queue_outer, right.top()), right.max)
+        } else {
+            Rect::from_min_max(right.min, pos2(right.left() + queue_outer, right.bottom()))
+        }
+    } else {
+        Rect::NOTHING
+    };
+    let right = if queue_outer > 0.0 {
+        let carve = (queue_w + 12.0) * qt;
+        if queue_side_right {
+            Rect::from_min_max(right.min, pos2(right.right() - carve, right.bottom()))
+        } else {
+            Rect::from_min_max(pos2(right.left() + carve, right.top()), right.max)
+        }
+    } else {
+        right
+    };
     // The theme's card for the song, in a corner of the cover's place (the cover then has no
     // title under it). It stays with the backdrop's cover too, so it's the one card through the transition.
     let card_vis = if stacked_portrait { (2.0 * glide - 1.0).abs() } else if fs_corner { art_vis } else if corner { 0.0 } else if beside_cover || !lyrics_only { 1.0 } else { art_vis };
@@ -753,6 +793,14 @@ fn np_content(app: &mut App, ui: &mut Ui, content: Rect, track: &crate::model::T
         let mut card = ui.new_child(egui::UiBuilder::new().max_rect(card_at));
         card.multiply_opacity(card_vis);
         info_card(app, &mut card, card_at, track);
+    }
+    // Up next's column, out whether or not the panel is: it's drawn on its own, so it
+    // stays while the art is alone too.
+    if qt > 0.001 {
+        let mut q = ui.new_child(egui::UiBuilder::new().max_rect(queue_rect));
+        q.set_clip_rect(queue_rect.intersect(ui.clip_rect()));
+        q.multiply_opacity(qt);
+        super::shell::queue_list(app, &mut q, "npq");
     }
     if panel_vis <= 0.001 {
         return;

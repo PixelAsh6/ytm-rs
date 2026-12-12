@@ -860,6 +860,8 @@ pub struct App {
     rubber_band: bool,
     /// The progress line's knob shown all the time, not only on hover.
     seek_knob_always: bool,
+    /// Up next shows beside the lyrics (or the art) in Now playing, in its own column.
+    np_queue_beside: bool,
     /// Center the search box in the top bar when there is room.
     centered_search_bar: bool,
     /// The time left in place of the song's length beside a running time (click the time).
@@ -930,6 +932,9 @@ pub struct App {
     // now playing
     np_open: bool,
     np_tab: NpTab,
+    /// Up next's own column beside the panel (or the art) in Now playing, with the
+    /// setting on. Not saved: it follows the setting's first toggle.
+    np_queue: bool,
     related: related::State,
     queue_open: bool,
     /// The side Up next's width, as its left edge was last dragged to.
@@ -1463,6 +1468,7 @@ impl App {
             smooth_scroll: get("smooth_scroll").is_none_or(|v| v == "1"),
             rubber_band: get("rubber_band").is_none_or(|v| v == "1"),
             seek_knob_always: get("seek_knob_always").is_some_and(|v| v == "1"),
+            np_queue_beside: get("np_queue_beside").is_some_and(|v| v == "1"),
             centered_search_bar: get("centered_search_bar").is_some_and(|v| v == "1"),
             time_left: get("time_left").is_some_and(|v| v == "1"),
             sponsorblock: get("sponsorblock").is_some_and(|v| v == "1"),
@@ -1504,6 +1510,7 @@ impl App {
             wheel: wheel::Glide::default(),
             autoscroll: autoscroll::Autoscroll::default(),
             np_open: false,
+            np_queue: false,
             np_tab: if get("np_art").is_some_and(|v| v == "1") { NpTab::Art } else { NpTab::Lyrics },
             related: Default::default(),
             queue_open: false,
@@ -3019,6 +3026,7 @@ impl eframe::App for App {
         storage.set_string("smooth_scroll", b(self.smooth_scroll));
         storage.set_string("rubber_band", b(self.rubber_band));
         storage.set_string("seek_knob_always", b(self.seek_knob_always));
+        storage.set_string("np_queue_beside", b(self.np_queue_beside));
         storage.set_string("centered_search_bar", b(self.centered_search_bar));
         storage.set_string("time_left", b(self.time_left));
         storage.set_string("sponsorblock", b(self.sponsorblock));

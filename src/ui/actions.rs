@@ -847,14 +847,22 @@ impl App {
         }
     }
 
-    /// In now playing the queue is its Up next panel; elsewhere, the side panel.
+    /// In now playing the queue is its Up next panel (or, with the setting on, its own
+    /// column); elsewhere, the side panel.
     pub(super) fn queue_shown(&self) -> bool {
-        if self.np_open { self.np_tab == NpTab::UpNext } else { self.queue_open }
+        if self.np_open { self.np_queue || self.np_tab == NpTab::UpNext } else { self.queue_open }
     }
 
     pub(super) fn toggle_queue(&mut self) {
         if self.np_open {
-            self.np_tab = if self.queue_shown() { NpTab::Art } else { NpTab::UpNext };
+            // A video keeps Up next beside it (the panel's tab). With the setting on, Up
+            // next is its own column and the panel stays as it is.
+            if self.shown_video().is_some() || !self.np_queue_beside {
+                self.np_queue = false;
+                self.np_tab = if self.np_tab == NpTab::UpNext { NpTab::Art } else { NpTab::UpNext };
+            } else {
+                self.np_queue = !self.np_queue;
+            }
         } else {
             self.queue_open = !self.queue_open;
         }
