@@ -239,6 +239,8 @@ settings-translation-size = Translation size
 settings-translation-size-desc = Make translated and romanized lines larger or smaller next to the lyrics. 100% is the theme's own.
 settings-quick-line-changes = Quick line changes
 settings-quick-line-changes-desc = The next line snaps into place quickly, the Better Lyrics way. Off, each theme moves its lines at its own pace.
+settings-lyrics-side-panel = Lyrics in a side panel
+settings-lyrics-side-panel-desc = L and the lyrics button open the lyrics beside the page instead of in Now playing.
 settings-lyrics-full-frame-rate = Lyrics at the screen's refresh rate
 settings-lyrics-full-frame-rate-desc = Synced lyrics animate as fast as your screen refreshes, such as 144 fps on a 144 Hz monitor, instead of 60. Smoother on fast screens, for more CPU and graphics work.
 

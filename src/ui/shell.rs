@@ -2576,8 +2576,9 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     if fold < 6 && right_btn(ui, icon::LIST_MUSIC, &crate::tr!("player-with-shortcut", action = crate::tr!("ui-queue"), key = "Q"), app.queue_shown()).clicked() {
         app.toggle_queue();
     }
-    // Not lit for a song without lyrics: now playing shows its artwork instead.
-    let lyrics_on = app.np_open && app.np_tab == NpTab::Lyrics && !app.no_lyrics();
+    // Not lit for a song without lyrics: now playing shows its artwork instead. With the
+    // side panel on, the drawer is what's lit while Now playing is closed.
+    let lyrics_on = !app.no_lyrics() && if app.np_open { app.np_tab == NpTab::Lyrics } else { app.lyrics_open };
     if fold < 3 && right_btn(ui, icon::MIC_VOCAL, crate::tr!("settings-lyrics"), lyrics_on).clicked() {
         app.toggle_lyrics();
     }
@@ -2953,6 +2954,38 @@ fn playing_from(app: &mut App, ui: &mut Ui) {
     ui.add_space(8.0);
 }
 
+/// The side lyrics panel's width: as wide as Up next starts, within the room.
+pub fn lyrics_w(room: f32) -> f32 {
+    QUEUE_W.1.min(room.max(QUEUE_W.0))
+}
+
+/// The side lyrics panel: Now playing's lyrics, where Up next sits.
+pub fn lyrics_drawer(app: &mut App, ui: &mut Ui, now: f64) {
+    // Below the window buttons when they're over the drawer's top, not beside them.
+    let top = ui.cursor().min.y;
+    if let Some(b) = super::titlebar::buttons_rect(ui.ctx()).filter(|b| b.left() < ui.max_rect().right() && b.bottom() > top) {
+        ui.add_space(b.bottom() + 8.0 - top);
+    }
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if icon_button(ui, icon::X, 16.0, crate::tr!("ui-close-lyrics"), false).clicked() {
+                app.toggle_lyrics();
+            }
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                let label = crate::tr!("settings-lyrics");
+                let font = theme::bold(20.0);
+                // Cut at its end, which in Arabic is its left: egui's own truncation keeps the end.
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ui.fonts_mut(|f| f.row_height(&font))), Sense::hover());
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
+                text_at(ui, r.min, label, font, theme::text(), r.width());
+            });
+        });
+    });
+    ui.add_space(8.0);
+    let rect = ui.available_rect_before_wrap();
+    super::nowplaying::lyrics_panel(app, ui, rect, now, false);
+}
+
 /// The whole queue, scrolled to the current song when it changes: the songs already
 /// played are above it. Shared by the drawer and now playing.
 pub fn queue_list(app: &mut App, ui: &mut Ui, salt: &str) {
@@ -3227,7 +3260,7 @@ pub fn toast(app: &mut App, ctx: &egui::Context, now: f64) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BG_BRIGHTNESS, BG_SPEED, QUEUE_W, autoplay_toggle, bar_right_buttons, cover_least_x, cover_play_rect, least_tail, left_transport, load_anim_speed, load_factor, fitted_sidebar_w, load_queue_w, logo_in_bar, parse_sidebar_w, save_anim_speed, search_box_layout, song_left_fold, tempo_parts, transport_button, transport_dx};
+    use super::{BG_BRIGHTNESS, BG_SPEED, QUEUE_W, autoplay_toggle, bar_right_buttons, cover_least_x, cover_play_rect, least_tail, left_transport, load_anim_speed, load_factor, fitted_sidebar_w, load_queue_w, logo_in_bar, lyrics_w, parse_sidebar_w, save_anim_speed, search_box_layout, song_left_fold, tempo_parts, transport_button, transport_dx};
 
     /// The bars take a flat page colour, and are unchanged without one.
     #[test]
@@ -3286,6 +3319,13 @@ mod tests {
         assert_eq!(load_queue_w(Some("512".into())), 512.0);
         assert_eq!(load_queue_w(Some("10".into())), QUEUE_W.0);
         assert_eq!(load_queue_w(Some("5000".into())), QUEUE_W.2);
+    }
+
+    #[test]
+    fn the_lyrics_drawer_keeps_its_width_within_the_room() {
+        assert_eq!(lyrics_w(5000.0), QUEUE_W.1);
+        assert_eq!(lyrics_w(10.0), QUEUE_W.0, "never narrower than its least");
+        assert_eq!(lyrics_w(320.0), 320.0);
     }
 
     /// Unsaved or unreadable, the sidebar is the theme's width; saved, it stays in range.

@@ -812,6 +812,8 @@ impl App {
             } else if self.queue.sel.on && self.queue_shown() {
                 // Picking in the queue: its Esc, not the panel behind the picks.
                 self.queue.sel.clear();
+            } else if self.lyrics_open {
+                self.lyrics_open = false;
             } else {
                 self.np_open = false;
             }
@@ -821,15 +823,25 @@ impl App {
         }
     }
 
-    /// Now playing on its lyrics, or, on them already, on its art (L and the lyrics button).
-    /// It stays open, as for Q, so full screen stays too.
+    /// Lyrics: the side panel when the setting has it (L and the lyrics button), with Now
+    /// playing closed; otherwise Now playing on its lyrics, or, on them already, on its
+    /// art. Now playing stays open, as for Q, so full screen stays too.
     pub(super) fn toggle_lyrics(&mut self) {
         if self.current().is_none() {
             return;
         }
-        // Not on for a song without lyrics: now playing shows its artwork instead.
-        if self.np_open && self.np_tab == NpTab::Lyrics && !self.no_lyrics() {
-            self.np_tab = NpTab::Art;
+        if self.np_open {
+            // Not on for a song without lyrics: now playing shows its artwork instead.
+            if self.np_tab == NpTab::Lyrics && !self.no_lyrics() {
+                self.np_tab = NpTab::Art;
+            } else {
+                self.np_tab = NpTab::Lyrics;
+            }
+        } else if self.lyrics_side {
+            self.lyrics_open = !self.lyrics_open;
+            if self.lyrics_open {
+                self.queue_open = false;
+            }
         } else {
             (self.np_open, self.np_tab) = (true, NpTab::Lyrics);
         }
@@ -857,6 +869,9 @@ impl App {
             self.np_tab = if self.queue_shown() { NpTab::Art } else { NpTab::UpNext };
         } else {
             self.queue_open = !self.queue_open;
+            if self.queue_open {
+                self.lyrics_open = false;
+            }
         }
     }
 

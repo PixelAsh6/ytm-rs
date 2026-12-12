@@ -3202,6 +3202,10 @@ fn settings_storage(app: &mut App, ui: &mut Ui) {
 /// Settings › Lyrics: the better-lyrics extension's options.
 fn settings_lyrics(app: &mut App, ui: &mut Ui) {
     settings_section(ui, tr!("settings-lyrics"), None, None, |ui| {
+        setting_row(ui, tr!("settings-lyrics-side-panel"), Some(tr!("settings-lyrics-side-panel-desc")), |ui| {
+            toggle(ui, &mut app.lyrics_side, tr!("settings-lyrics-side-panel"));
+        });
+        divider(ui);
         setting_row(ui, tr!("settings-romanization"), Some(tr!("settings-romanization-desc")), |ui| {
             toggle(ui, &mut app.show_roman, tr!("settings-romanization"));
         });

@@ -932,6 +932,11 @@ pub struct App {
     np_tab: NpTab,
     related: related::State,
     queue_open: bool,
+    /// The side lyrics panel in the main window (the bar's lyrics button, L). It and the
+    /// queue drawer take turns, and the one the app was left with comes back with it.
+    lyrics_open: bool,
+    /// L and the lyrics button open the side panel instead of Now playing.
+    lyrics_side: bool,
     /// The side Up next's width, as its left edge was last dragged to.
     queue_w: f32,
     /// Where the queue floats over the page in a narrow window, as last drawn.
@@ -1507,6 +1512,9 @@ impl App {
             np_tab: if get("np_art").is_some_and(|v| v == "1") { NpTab::Art } else { NpTab::Lyrics },
             related: Default::default(),
             queue_open: false,
+            // Only one of the two side panels comes back (each closes the other).
+            lyrics_open: get("lyrics_open").is_some_and(|v| v == "1") && !get("queue_open").is_some_and(|v| v == "1"),
+            lyrics_side: get("lyrics_side").is_some_and(|v| v == "1"),
             queue_w: shell::load_queue_w(get("queue_width")),
             queue_float: None,
             row_drag: None,
@@ -2733,6 +2741,30 @@ impl eframe::App for App {
                     shell::queue_resize_handle(self, &ctx, panel.response.rect, room);
                 }
             }
+            let ly = theme::anim_bool(&ctx, "lyrics-drawer", self.lyrics_open && !self.np_open, 0.25).min(1.0);
+            if ly > 0.01 && screen.width() < 1000.0 {
+                // As Up next in a narrow window: it floats over the page, at its fixed width.
+                let w = shell::QUEUE_W.1;
+                let r = egui::Rect::from_min_size(egui::pos2(screen.right() - w * ly, screen.top()), egui::vec2(w, screen.height() - self.bar_height()));
+                egui::Area::new(egui::Id::unique("lyrics-float")).order(egui::Order::Middle).fixed_pos(r.min).show(&ctx, |ui| {
+                    ui.allocate_rect(r, egui::Sense::click_and_drag());
+                    ui.painter().rect_filled(r, 0.0, theme::panel(0.94));
+                    // Its top is still the window's top: the window moves by it, around the heading.
+                    titlebar::drag_area(ui, egui::Rect::from_min_size(r.min, egui::vec2(r.width(), titlebar::HEIGHT)), "lyrics-float");
+                    let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(r.shrink2(egui::vec2(14.0, 16.0))));
+                    inner.set_clip_rect(r);
+                    shell::lyrics_drawer(self, &mut inner, now);
+                });
+            } else if ly > 0.01 {
+                let room = screen.width() - side_w - shell::QUEUE_PAGE_MIN;
+                let w = shell::lyrics_w(room);
+                egui::Panel::right("lyrics")
+                    .resizable(false)
+                    .exact_size(w * ly)
+                    .frame(egui::Frame::new().fill(theme::panel(0.42)).inner_margin(egui::Margin::symmetric(14, 16)))
+                    .show_separator_line(false)
+                    .show(ui, |ui| shell::lyrics_drawer(self, ui, now));
+            }
             let sheet = app_style.sheet.map_or((Color32::TRANSPARENT, 0), |[a, r]| (theme::glass(a), r as u8));
             let _content = egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(sheet.0).corner_radius(egui::CornerRadius { nw: sheet.1, ne: 0, sw: 0, se: 0 }).inner_margin(egui::Margin { left: 28, right: 0, top: titlebar::top_margin(14, 42.0), bottom: 0 }))
@@ -3004,6 +3036,8 @@ impl eframe::App for App {
         storage.set_string("accent_controls", b(self.accent_controls));
         storage.set_string("anim_bg", b(self.anim_bg));
         storage.set_string("queue_width", format!("{:.0}", self.queue_w));
+        storage.set_string("lyrics_open", b(self.lyrics_open));
+        storage.set_string("lyrics_side", b(self.lyrics_side));
         storage.set_string("bg_speed", format!("{:.2}", self.bg_speed));
         storage.set_string("bg_brightness", format!("{:.2}", self.bg_brightness));
         storage.set_string("anim_speed", shell::save_anim_speed(self.anim_speed));
